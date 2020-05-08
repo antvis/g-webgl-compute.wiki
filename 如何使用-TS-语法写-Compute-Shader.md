@@ -10,11 +10,13 @@
 
 #### 语法限制
 
-GLSL 本质
+受制于 GLSL 的语法限制：
 * 无法使用 JS 中的原生类型例如 `String` `Date` `RegExp` 等等
-* 无法使用 JS 中的 `Math` 方法，请使用对应的 GLSL 原生方法（后续会考虑提供转译），详见[原生函数]()
-* 无法使用解构
-* 循环无法使用 `for in`
+* 无法使用 JS 中的 `Math` 方法，请使用对应的 GLSL 原生函数（后续会考虑提供转译，例如将 `Math.sin()` 转译成 `sin()`），详见[原生函数](https://github.com/antvis/GWebGPUEngine/wiki/%E5%A6%82%E4%BD%95%E4%BD%BF%E7%94%A8-TS-%E8%AF%AD%E6%B3%95%E5%86%99-Compute-Shader#%E5%8E%9F%E7%94%9F%E5%87%BD%E6%95%B0)
+* 无法使用解构。
+* 无法使用箭头函数，后续可能会支持。
+* 循环无法使用 `for in`。循环长度必须为定长。
+* 单文件，不支持类似 ESModule 引用依赖，`import` 语法仅用于[引用工具方法](https://github.com/antvis/GWebGPUEngine/wiki/%E5%A6%82%E4%BD%95%E4%BD%BF%E7%94%A8-TS-%E8%AF%AD%E6%B3%95%E5%86%99-Compute-Shader#%E5%BC%95%E7%94%A8%E5%B7%A5%E5%85%B7%E6%96%B9%E6%B3%95)。未来可能会提供简单的 Shader 模块化功能。
 
 #### DataType
 
@@ -32,8 +34,29 @@ GLSL 是一种类 C 的强类型语言，因此 TS 开发者会很熟悉。需�
 * uvec2
 * uvec3
 * uvec4
+* mat3
+* mat4
+
+#### swizzling
+
+在 GLSL 中有一种“特殊”的向量操作，通过 `rgba/xyzw` 可以代替下标访问向量中的元素：
+```
+const v: vec4 = [1, 2, 3, 4];
+
+// v.r/v.x 等价于 a[0]
+// v.g/v.y 等价于 a[1]
+// v.b/v.z 等价于 a[2]
+// v.a/v.w 等价于 a[3]
+
+const b = a.rrr;
+// -> vec3 b = vec3(1, 1, 1);
+```
 
 #### 原生函数
+
+列出一些常用的 GLSL 内置函数：
+* `sin()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/sin.xhtml
+* `cos()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/cos.xhtml
 
 #### 常量
 
@@ -53,19 +76,29 @@ uniform 也是 Shader 中的一种变量类型，和常量不同，通常通过�
 ```typescript
 const param1;
 const param2: vec3;
-// -> 
+
+// -> WebGL 1 GLSL 1.0
 // uniform float param1;
-// uniform vec3 param1;
+// uniform vec3 param2;
+
+// -> WebGPU GLSL 4.5
+// layout(std140, set = 0, binding = 1) uniform Params {
+//   float param1;
+//   vec3 param2;
+// } params;
 ```
 
 #### 声明函数
 
-一定要声明返回值和参数类型：
+需要注意两点：
+* 只能在全局作用域声明函数，尤其需要避免在 `main` 函数内声明函数
+* 一定要声明返回值和参数类型
 ```typescript
 export function myFunc(p1: float, p2: float): float {
  //...
 }
-// -> void main() {...}
+// ->
+// float myFunc(float p1, float p2) {...}
 ```
 
 #### 主函数
@@ -78,3 +111,33 @@ export function compute() {
 // -> void main() {...}
 ```
 
+#### 引用工具方法
+
+为了方便，我们内置了一些工具方法，可以通过 `import` 引入，例如：
+```typescript
+import { getThreadId } from 'g-webgpu';
+
+export function compute() {
+  const i = getThreadId();
+  //...
+}
+```
+
+方法说明如下：
+* `getThreadId()` 获取当前线程 ID
+* `getThreadData(threadId: int): vec4` 获取该线程处理的数据
+* `setThreadData(threadId: int, data: vec4): void` 更新该线程处理的数据
+
+#### 类型推导
+
+在声明变量时，可以尽量写明类型，以减少自动推导成本：
+```typescript
+const a = [true, true, true];
+// 会自动推导成 bvec3 a = bvec3(true);
+// 也可写上类型：
+// const a: bvec3 = [true, true, true];
+```
+
+### 示例
+
+* Fruchterman 布局算法

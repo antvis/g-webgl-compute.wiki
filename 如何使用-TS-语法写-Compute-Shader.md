@@ -130,7 +130,24 @@ export function compute() {
 
 #### 类型推导
 
-在声明变量时，可以尽量写明类型，以减少自动推导成本：
+GLSL 在比较、运算时需要遵循类型的匹配，例如：
+```
+float a = 2.0;
+if (a > 1) {}
+// 报错，因为 float 不能和 int 比较，需要写成：
+// if (a > 1.0) {}
+```
+
+为了减轻前端开发者的负担，我们会进行类型推导与转换，因此不必担心下面的代码会编译失败：
+```typescript
+const a = 2.0;
+if (a > 1) {}
+// ->
+float a = 2.0;
+if (a > float(1)) P{
+```
+
+但是在声明变量时，可以尽量写明类型，以减少自动推导成本：
 ```typescript
 const a = [true, true, true];
 // 会自动推导成 bvec3 a = bvec3(true);

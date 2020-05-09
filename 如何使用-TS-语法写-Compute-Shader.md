@@ -20,11 +20,15 @@
 
 #### DataType
 
-GLSL 是一种类 C 的强类型语言，因此 TS 开发者会很熟悉。需要注意的是两者的原生类型有很大差异。因此我们只能使用 GLSL 的原生类型，包括：
+GLSL 是一种类 C 的强类型语言，因此 TS 开发者会很熟悉。需要注意的是两者的原生类型有很大差异，例如 TS 中的 number 类型会细分成标量、向量、矩阵等。因此我们只能使用 GLSL 的原生类型，包括：
+
+标量
 * float
 * int
 * unit
 * bool
+
+向量
 * vec2
 * vec3
 * vec4
@@ -34,6 +38,8 @@ GLSL 是一种类 C 的强类型语言，因此 TS 开发者会很熟悉。需�
 * uvec2
 * uvec3
 * uvec4
+
+矩阵
 * mat3
 * mat4
 
@@ -54,9 +60,43 @@ const b = a.rrr;
 
 #### 原生函数
 
-列出一些常用的 GLSL 内置函数：
+来自 [GLSLangSpec.4.30](https://www.khronos.org/registry/OpenGL/specs/gl/GLSLangSpec.4.30.pdf) 第八节。
+
+首先需要介绍 component-wise 的概念。大部分内置的三角函数、数学函数都是针对标量（float、int、uint）进行，但也可以传入向量，此时函数会作用于向量的每一个分量，例如：
+```glsl
+max(1.0, 2.0) // 返回 float 2.0
+max(int(1.0), int(2.0)) // 返回 int 1
+max(uint(1.0), uint(2.0)) // 返回 uint 2
+max(vec2(1.0, 2.0), vec2(2.0, 1.0)) // 返回 vec2(2.0, 2.0)
+```
+
+由于考虑到 WebGL 1 的兼容性，部分不支持的函数就不列出来了。兼容性支持可以查看对应函数说明下方的支持表。
+
+三角函数，全部都是 component-wise：
+* `radians()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/radians.xhtml
+* `degrees()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/degrees.xhtml
 * `sin()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/sin.xhtml
 * `cos()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/cos.xhtml
+* `tan()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/tan.xhtml
+* `asin()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/asin.xhtml
+* `acos()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/acos.xhtml
+* `atan()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/atan.xhtml
+
+指数函数，全部都是 component-wise：
+* `pow()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/pow.xhtml
+* `exp()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/exp.xhtml
+* `log()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/log.xhtml
+* `exp2()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/exp2.xhtml
+* `log2()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/log2.xhtml
+* `sqrt()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/sqrt.xhtml
+
+常用数学函数，全部都是 component-wise：
+* `abs()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/abs.xhtml
+* `sign()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/sign.xhtml
+* `floor()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/floor.xhtml
+* `ceil()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/ceil.xhtml
+* `min()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/min.xhtml
+* `max()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/max.xhtml
 
 #### 常量
 
@@ -172,11 +212,15 @@ vec3 c = a + b;
 
 ##### 内置函数返回值类型推导
 
+https://stackoverflow.com/questions/12085403/whats-the-logic-for-determining-a-min-max-vector-in-glsl
+https://www.khronos.org/registry/OpenGL/specs/gl/GLSLangSpec.4.30.pdf
+
 另外很多 GLSL 内置函数都是可以接受多种数据类型的参数的，例如：
 ```typescript
 max(1.0, 2.0) // 返回 float 2.0
 max(int(1.0), int(2.0)) // 返回 int 1
 max(uint(1.0), uint(2.0)) // 返回 uint 2
+max(vec2(1.0, 2.0), vec2(2.0, 1.0)) // 返回 vec2(2.0, 2.0)
 ```
 
 这就给我们的返回值类型自动推导带来了困难，我们希望用户可以直接写：

@@ -130,6 +130,18 @@ export function compute() {
 
 #### 类型推导
 
+在声明变量时，可以尽量写明类型，以减少自动推导成本：
+```typescript
+const a = [true, true, true];
+// 会自动推导成 bvec3 a = bvec3(true);
+// 也可写上类型：
+// const a: bvec3 = [true, true, true];
+```
+
+但为了提高开发者的效率，我们针对以下情况做了自动类型推导，此时就可以省略类型的声明。
+
+##### 类型比较
+
 GLSL 在比较、运算时需要遵循类型的匹配，例如：
 ```
 float a = 2.0;
@@ -147,6 +159,8 @@ float a = 2.0;
 if (a > float(1)) P{
 ```
 
+##### 内置函数返回值类型推导
+
 另外很多 GLSL 内置函数都是可以接受多种数据类型的参数的，例如：
 ```
 max(1.0, 2.0) // 返回 float 2.0
@@ -161,12 +175,16 @@ const a = max(a, b);
 // -> int a = max(a, b); 如果 ab 为 int
 ```
 
-但是在声明变量时，可以尽量写明类型，以减少自动推导成本：
-```typescript
-const a = [true, true, true];
-// 会自动推导成 bvec3 a = bvec3(true);
-// 也可写上类型：
-// const a: bvec3 = [true, true, true];
+##### swizzling
+
+https://www.khronos.org/opengl/wiki/Data_Type_(GLSL)#Swizzling
+
+```
+const a = [1, 2, 3];
+const b = a.rg;
+// ->
+vec3 a = vec3(1.0, 2.0, 3.0);
+vec2 b = a.rg;
 ```
 
 ### 示例[WIP]

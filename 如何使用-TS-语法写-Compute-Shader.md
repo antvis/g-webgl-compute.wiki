@@ -143,7 +143,7 @@ const a = [true, true, true];
 ##### 类型比较与运算
 
 GLSL 在比较、运算时需要遵循类型的匹配，例如：
-```
+```typescript
 float a = 2.0;
 if (a > 1) {}
 // 报错，因为 float 不能和 int 比较，需要写成：
@@ -156,11 +156,11 @@ const a = 2.0;
 if (a > 1) {}
 // ->
 float a = 2.0;
-if (a > float(1)) P{
+if (a > float(1)) {}
 ```
 
 在运算时有些类型可以自动转换，例如 `float` 与 `vec3` 相加时我们会自动推导结果的类型：
-```
+```typescript
 const a = 1;
 const b = [1, 2, 3];
 const c = a + b; // 可以不手动声明 c 的类型为 vec3
@@ -173,14 +173,14 @@ vec3 c = a + b;
 ##### 内置函数返回值类型推导
 
 另外很多 GLSL 内置函数都是可以接受多种数据类型的参数的，例如：
-```
+```typescript
 max(1.0, 2.0) // 返回 float 2.0
 max(int(1.0), int(2.0)) // 返回 int 1
 max(uint(1.0), uint(2.0)) // 返回 uint 2
 ```
 
 这就给我们的返回值类型自动推导带来了困难，我们希望用户可以直接写：
-```
+```typescript
 const a = max(a, b);
 // -> float a = max(a, b); 如果 ab 为 float
 // -> int a = max(a, b); 如果 ab 为 int
@@ -190,13 +190,26 @@ const a = max(a, b);
 
 https://www.khronos.org/opengl/wiki/Data_Type_(GLSL)#Swizzling
 
-```
+```typescript
 const a = [1, 2, 3];
 const b = a.rg;
 // ->
 vec3 a = vec3(1.0, 2.0, 3.0);
 vec2 b = a.rg;
 ```
+
+##### 必须声明类型的情况
+
+目前针对先声明再赋值的情况还做不到自动类型推导，因此不带初始值的变量声明必须带上类型：
+```typescript
+const a; // 目前还无法自动推断类型
+a = [1, 1, 1];
+// 需要声明类型
+const a: vec3;
+a = [1, 1, 1];
+```
+
+后续针对这种情况会考虑更新 AST（通过赋值语句向前查找未声明类型的变量，更新该变量的类型）后二次生成代码。
 
 ### 示例[WIP]
 

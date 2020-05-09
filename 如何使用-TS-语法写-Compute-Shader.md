@@ -147,6 +147,20 @@ float a = 2.0;
 if (a > float(1)) P{
 ```
 
+另外很多 GLSL 内置函数都是可以接受多种数据类型的参数的，例如：
+```
+max(1.0, 2.0) // 返回 float 2.0
+max(int(1.0), int(2.0)) // 返回 int 1
+max(uint(1.0), uint(2.0)) // 返回 uint 2
+```
+
+这就给我们的返回值类型自动推导带来了困难，我们希望用户可以直接写：
+```
+const a = max(a, b);
+// -> float a = max(a, b); 如果 ab 为 float
+// -> int a = max(a, b); 如果 ab 为 int
+```
+
 但是在声明变量时，可以尽量写明类型，以减少自动推导成本：
 ```typescript
 const a = [true, true, true];
@@ -155,6 +169,8 @@ const a = [true, true, true];
 // const a: bvec3 = [true, true, true];
 ```
 
-### 示例
+### 示例[WIP]
 
 * Fruchterman 布局算法
+* 并行排序
+* 矩阵加法

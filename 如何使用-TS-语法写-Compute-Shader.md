@@ -257,6 +257,6 @@ a = [1, 1, 1];
 
 ### 示例[WIP]
 
+* [向量加法](https://github.com/antvis/GWebGPUEngine/wiki/%E5%AE%9E%E7%8E%B0%E5%90%91%E9%87%8F%E5%8A%A0%E6%B3%95)
 * Fruchterman 布局算法
 * 并行排序
-* 矩阵加法

@@ -98,21 +98,13 @@ max(vec2(1.0, 2.0), vec2(2.0, 1.0)) // 返回 vec2(2.0, 2.0)
 * `min()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/min.xhtml
 * `max()` https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/max.xhtml
 
-#### 常量
-
-通过在全局作用域使用全大写变量名，就可以声明一个常量，后续在自定义函数和 `main` 函数中都可以引用：
-``` typescript
-const CONST = 100;
-// -> #define CONST 100
-```
-
-#### uniform
+#### uniform 变量
 
 uniform 也是 Shader 中的一种变量类型，和常量不同，通常通过在 CPU 侧计算完成后传值，例如相机矩阵。
 当然我们在 Shader 中也不需要修改这些变量值。在声明时有以下注意点：
 * 在全局作用域声明，非全大写即可
 * 需要声明类型，不声明默认为 `float`
-* 不可以在此直接定义值，运行时从 CPU 侧传入，如何传值详见
+* 不可以在此直接定义值，运行时从 CPU 侧传入，如何传值详见 ComputePipeline API
 ```typescript
 const param1;
 const param2: vec3;
@@ -126,6 +118,33 @@ const param2: vec3;
 //   float param1;
 //   vec3 param2;
 // } params;
+```
+
+#### 常量
+
+通过在全局作用域使用全大写变量名，就可以声明一个常量，后续在自定义函数和 `main` 函数中都可以引用：
+``` typescript
+const CONST = 100;
+// -> #define CONST 100
+```
+
+但是有一类特殊的常量，只能在运行时确定，因此无法像上面一样直接写在 Shader 中，但又没法以 uniform 变量形式传入。
+例如 GLSL 1.0 中的循环变量只能和常量比较：
+``` typescript
+const loopLength;
+// -> uniform float loopLength;
+
+for (let i = 0; i < loopLength; i++)
+// 报错:
+// Loop index cannot be compared with non-constant expression
+```
+
+面对这种情况，我们可以写成全大写，然后像 uniform 一样在运行时传值：
+``` typescript
+const LOOP_LENGTH;
+// -> #define LOOP_LENGTH 100
+
+for (let i = 0; i < LOOP_LENGTH; i++)
 ```
 
 #### 声明函数

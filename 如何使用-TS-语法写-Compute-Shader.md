@@ -25,22 +25,21 @@ GLSL 是一种类 C 的强类型语言，因此 TS 开发者会很熟悉。需�
 标量
 * float
 * int
-* unit
 * bool
 
 向量
-* vec2
+* vec2 每个元素都是 float
 * vec3
 * vec4
-* bvec2
+* ivec2 每个元素都是 int
+* ivec3
+* ivec4
+* bvec2 每个元素都是 bool
 * bvec3
 * bvec4
-* uvec2
-* uvec3
-* uvec4
 
 矩阵
-* mat3
+* mat3 每个元素都是 float
 * mat4
 
 #### swizzling

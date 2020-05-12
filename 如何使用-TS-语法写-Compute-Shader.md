@@ -171,20 +171,15 @@ export function compute() {
 
 #### 引用工具方法
 
-为了方便，我们内置了一些工具方法，可以通过 `import` 引入，例如：
+我们未来会内置一些工具方法，例如 `random()` `noise()` 等，开发者可以通过 `import` 引入，例如：
 ```typescript
-import { getThreadId } from 'g-webgpu';
+import { noise } from 'g-webgpu';
 
 export function compute() {
-  const i = getThreadId();
+  const i = noise([1, 2]);
   //...
 }
 ```
-
-方法说明如下：
-* `getThreadId()` 获取当前线程 ID
-* `getThreadData(threadId: int): vec4` 获取该线程处理的数据
-* `setThreadData(threadId: int, data: vec4): void` 更新该线程处理的数据
 
 #### 类型推导
 

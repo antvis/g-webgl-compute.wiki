@@ -68,7 +68,7 @@ const sData: float[THREAD_NUM];
 shared float[THREAD_NUM] sData;
 ```
 
-## 改进 2.0
+## [WIP]改进 2.0
 
 以上的实现存在两个明显的问题：
 1. 取模运算很慢

@@ -57,6 +57,14 @@ export function compute(threadId: int) {
 }
 ```
 
+## 改进 2.0
+
+以上的实现存在两个明显的问题：
+1. 取模运算很慢
+2. warp divergence 很低，即大部分线程都闲置了
+
+![image](https://user-images.githubusercontent.com/3608471/82659818-e2d83a80-9c5b-11ea-9f82-24fda9772840.png)
+
 ## 参考资料
 
 * 「DirectCompute Optimizations and Best Practices」[🔗](http://on-demand.gputechconf.com/gtc/2010/presentations/S12312-DirectCompute-Pre-Conference-Tutorial.pdf)

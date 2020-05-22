@@ -1,14 +1,17 @@
-Reduce & Scan 都是经典的并行算法。本文将参考「DirectCompute Optimizations and Best Practices」[🔗](http://on-demand.gputechconf.com/gtc/2010/presentations/S12312-DirectCompute-Pre-Conference-Tutorial.pdf)，从一个原始的 Reduce 求和实现出发，逐步改进算法。
-在本文中开发者也将接触到一些新的概念和语法：
+Reduce & Scan 都是经典的并行算法。在 tensorflow.js 中也有基于 WebGL 和 WebGPU 后端[不同的实现](https://github.com/tensorflow/tfjs/blob/master/tfjs-backend-webgpu/src/kernels/reduce_webgpu.ts#L63-L83)。
+
+本文将参考「DirectCompute Optimizations and Best Practices」[🔗](http://on-demand.gputechconf.com/gtc/2010/presentations/S12312-DirectCompute-Pre-Conference-Tutorial.pdf)，从一个基础的 Reduce 求和实现出发，逐步改进算法。
+
+相比之前简单向量加法的例子，在本文中开发者也将接触到一些新的概念和语法：
 * GPU 编程模型中线程组的概念
 * 如何使用 TS 装饰器语法 `@shared` 声明线程组内共享变量
-* 如何使用 `barrier` 进行内存同步
+* 如何使用 `barrier` 进行线程间共享内存同步
 
-⚠️ 由于 WebGL 的 Compute Shader 实现完全不同，因此本文中的改进版本仅针对 WebGPU 生效。
+⚠️ 由于 WebGL 的 Compute Shader 实现完全不同（不支持所以采用 VS/FS 模拟），因此本文中的改进版本仅针对 WebGPU 生效。
 
 ## 算法背景
 
-首先来看 Reduce 的定义：给一组数据，一个满足结合律的二元操作符 ⊕，那么 Reduce 可以表示为：
+首先来看 Reduce 的定义：给一组数据，一个满足结合律的二元操作符 ⊕（我们的例子中为加法），那么 Reduce 可以表示为：
 ![image](https://user-images.githubusercontent.com/3608471/82658262-44e37080-9c59-11ea-8717-48d0b9fd3ddb.png)
 
 不难发现这里是可以线程级并行的，例如下图中我们安排 16 个线程处理一个长度为 16 的数组，最终由 0 号线程将最终结果输出到共享内存的第一个元素中。
@@ -39,22 +42,30 @@ export function compute(threadId: int) {
   @shared
   const sData: float[THREAD_NUM]; // 声明线程组共享变量
 
-  sData[threadId] = gData[threadId]; // 拷贝全局变量中的内容到共享变量中
-  barrier(); // 同步共享内存
+  sData[threadId] = gData[threadId]; // 1. 拷贝全局变量中的内容到共享变量中
+  barrier(); // 2. 同步共享内存
 
   for (let s = 1; s < THREAD_NUM; s*=2) {
     if (threadId % (s * 2) == 0) {
-      // 两两求和
+      // 3. 两两求和
       sData[threadId] += sData[threadId + s];
     }
     barrier(); // 同步共享内存
   }
 
-  // 第一个线程负责输出最终结果
+  // 4. 第一个线程负责输出最终结果
   if (threadId == 0) {
     gData[0] = sData[0];
   }
 }
+```
+
+这里 `@shared` 即装饰器的用法，将被编译成：
+```
+@shared
+const sData: float[THREAD_NUM];
+// -> WebGPU GLSL 4.5
+shared float[THREAD_NUM] sData;
 ```
 
 ## 改进 2.0

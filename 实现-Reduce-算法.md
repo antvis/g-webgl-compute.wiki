@@ -1,5 +1,6 @@
-Reduce & Scan 都是经典的并行算法。本文将参考 Mark Harris，从一个原始的 Reduce 求和实现出发，逐步改进算法。
+Reduce & Scan 都是经典的并行算法。本文将参考「DirectCompute Optimizations and Best Practices」[🔗](http://on-demand.gputechconf.com/gtc/2010/presentations/S12312-DirectCompute-Pre-Conference-Tutorial.pdf)，从一个原始的 Reduce 求和实现出发，逐步改进算法。
 在本文中开发者也将接触到一些新的概念和语法：
+* GPU 编程模型中线程组的概念
 * 如何使用 TS 装饰器语法 `@shared` 声明线程组内共享变量
 * 如何使用 `barrier` 进行内存同步
 
@@ -7,10 +8,30 @@ Reduce & Scan 都是经典的并行算法。本文将参考 Mark Harris，从一
 
 ## 算法背景
 
-首先来看 Reduce 的定义：给一组数据，一个满足结合律的二元操作符⊕，那么reduce可以表示为：
-![reduce](https://yuque.antfin.com/attachments/lark/0/2020/jpeg/158945/1590112811706-2f027010-051b-488b-9dad-2c1ec20659dc.jpeg)
+首先来看 Reduce 的定义：给一组数据，一个满足结合律的二元操作符 ⊕，那么 Reduce 可以表示为：
+![image](https://user-images.githubusercontent.com/3608471/82658262-44e37080-9c59-11ea-8717-48d0b9fd3ddb.png)
+
+不难发现这里是可以线程级并行的，例如下图中我们安排 16 个线程处理一个长度为 16 的数组，最终由 0 号线程将最终结果输出到共享内存的第一个元素中。
+
+![image](https://user-images.githubusercontent.com/3608471/82658629-e8348580-9c59-11ea-860d-76b6f8f6bfc3.png)
+
+## 线程组
+
+![image](https://user-images.githubusercontent.com/3608471/82658203-2aa99280-9c59-11ea-9cfa-1ca649811db7.png)
+
+## 共享内存
+
+在算法实现过程中，同一个线程组内的线程有可能需要共享数据。此时我们就需要使用共享变量和同步机制。通常在同一个线程组内访问共享变量效率都会优于直接访问全局变量，因此我们可以在真正处理数据之前先完成内存拷贝工作，我们在下一节中将看到具体用法。
+
+![image](https://user-images.githubusercontent.com/3608471/82658122-0fd71e00-9c59-11ea-9a76-758df0f4ffd1.png)
 
 ## 基础版本
+
+有了以上的预备知识，我们可以着手实现一版基础算法了：
+1. 从全局内存( gData )中将数据装载到共享内存( sData )内。
+2. 进行同步( barrier )，确保对于线程组内的所有线程，共享内存数据都是最新的。
+3. 在共享内存中进行累加，每个线程完成后都需要进行同步。
+4. 最后所有线程计算完成后，在第一个线程中把共享内存中第一个元素写入全局输出内存中。
 ```typescript
 const gData: float[];
 
@@ -19,14 +40,17 @@ export function compute(threadId: int) {
   const sData: float[THREAD_NUM]; // 声明线程组共享变量
 
   sData[threadId] = gData[threadId]; // 拷贝全局变量中的内容到共享变量中
-  barrier(); // 等待同步
+  barrier(); // 同步共享内存
 
   for (let s = 1; s < THREAD_NUM; s*=2) {
     if (threadId % (s * 2) == 0) {
+      // 两两求和
       sData[threadId] += sData[threadId + s];
     }
-    barrier();
+    barrier(); // 同步共享内存
   }
+
+  // 第一个线程负责输出最终结果
   if (threadId == 0) {
     gData[0] = sData[0];
   }
@@ -35,3 +59,6 @@ export function compute(threadId: int) {
 
 ## 参考资料
 
+* 「DirectCompute Optimizations and Best Practices」[🔗](http://on-demand.gputechconf.com/gtc/2010/presentations/S12312-DirectCompute-Pre-Conference-Tutorial.pdf)
+* 「Nvidia Reduce & Scan」[🔗](https://moderngpu.github.io/scan.html)
+* 「Compute Shader 中的 Parallel Reduction 和 Parallel Scan」[🔗](https://zhuanlan.zhihu.com/p/113532940)

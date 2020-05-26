@@ -36,26 +36,36 @@ Reduce & Scan 都是经典的并行算法。在 tensorflow.js 中也有基于 We
 3. 在共享内存中进行累加，每个线程完成后都需要进行同步。
 4. 最后所有线程计算完成后，在第一个线程中把共享内存中第一个元素写入全局输出内存中。
 ```typescript
-const gData: float[];
+import { workGroupSize, workGroupID, localInvocationID } from 'g-webgpu';
 
-export function compute(threadId: int) {
-  @shared
-  const sData: float[THREAD_NUM]; // 声明线程组共享变量
+@numthreads(1024, 1, 1)
+class Reduce {
+  @in
+  gData: float[];
 
-  sData[threadId] = gData[threadId]; // 1. 拷贝全局变量中的内容到共享变量中
-  barrier(); // 2. 同步共享内存
+  @out(10240)
+  oData: float[];
 
-  for (let s = 1; s < THREAD_NUM; s*=2) {
-    if (threadId % (s * 2) == 0) {
-      // 3. 两两求和
-      sData[threadId] += sData[threadId + s];
+  @shared(1024)
+  sData: float[];
+
+  @main
+  compute() {
+    const tid = localInvocationID.x;
+    const i = workGroupID.x * workGroupSize.x + localInvocationID.x;
+
+    this.sData[tid] = this.gData[i];
+    barrier();
+
+    for (let s = 1; s < workGroupSize.x; s*=2) {
+      if (tid % (s * 2) == 0) {
+        this.sData[tid] += this.sData[tid + s];
+      }
+      barrier();
     }
-    barrier(); // 同步共享内存
-  }
-
-  // 4. 第一个线程负责输出最终结果
-  if (threadId == 0) {
-    gData[0] = sData[0];
+    if (tid == 0) {
+      this.oData[workGroupID.x] = this.sData[0];
+    }
   }
 }
 ```
@@ -75,6 +85,42 @@ shared float[THREAD_NUM] sData;
 2. warp divergence 很低，即大部分线程都闲置了
 
 ![image](https://user-images.githubusercontent.com/3608471/82659818-e2d83a80-9c5b-11ea-9f82-24fda9772840.png)
+
+```typescript
+import { workGroupSize, workGroupID, localInvocationID } from 'g-webgpu';
+
+@numthreads(1024, 1, 1)
+class Reduce {
+  @in
+  gData: float[];
+
+  @out(10240)
+  oData: float[];
+
+  @shared(1024)
+  sData: float[];
+
+  @main
+  compute() {
+    const tid = localInvocationID.x;
+    const i = workGroupID.x * workGroupSize.x + localInvocationID.x;
+
+    this.sData[tid] = this.gData[i];
+    barrier();
+
+    for (let s = 1; s < workGroupSize.x; s*=2) {
+      const index = 2 * s * tid;
+      if (index < workGroupSize.x) {
+        this.sData[index] += this.sData[index + s];
+      }
+      barrier();
+    }
+    if (tid == 0) {
+      this.oData[workGroupID.x] = this.sData[0];
+    }
+  }
+}
+```
 
 ## 参考资料
 

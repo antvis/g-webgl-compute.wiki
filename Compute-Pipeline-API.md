@@ -19,7 +19,7 @@ const world = new World(canvas, {
 const compute = world.createComputePipeline({
   shader: '',
   precompiled: true,
-  threadNum: 2,
+  dispatch: [1, 1, 1],
   maxIteration: 1,
   onComplete: (result) => {}
 });
@@ -28,7 +28,7 @@ const compute = world.createComputePipeline({
 参数说明如下：
 * `shader`: `string` __required__ 符合 TS 语法的 Shader 文本。预编译模式下为编译后的 JSON 字符串。
 * `precompiled`: `boolean` __optional__ 是否开启预编译模式。能大幅减少运行时编译耗时。
-* `threadNum`: `number` __optional__ 执行线程数。默认根据传入数据自动分配。
+* `dispatch`: `[number, number, number]` __required__ 线程网格尺寸。
 * `maxIteration`: `number` __optional__ 执行迭代数。默认为 1，即运行一次后结束。在布局算法中需要迭代很多次后达到稳定，此时可传入。
 * `onCompleted`: `function` __optional__ 完成计算后回调。参数包含计算完成的数组数据。
 

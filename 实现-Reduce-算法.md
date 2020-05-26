@@ -30,6 +30,15 @@ Reduce & Scan 都是经典的并行算法。在 tensorflow.js 中也有基于 We
 
 ## 基础版本
 
+计算任务：计算 1024 * 1024 * 10 个元素的累加。
+
+我们分配 1024 * 10 个线程组，每个线程组中包含 1024 个线程。即一个线程负责一个元素的运算。
+```typescript
+const compute = this.world.createComputePipeline({
+  shader: gCode, // 下面详细介绍
+  dispatch: [1024 * 10, 1, 1], // 分配 1024 * 10 个线程组，每个线程组中包含 1024 个线程
+```
+
 有了以上的预备知识，我们可以着手实现一版基础算法了：
 1. 从全局内存( gData )中将数据装载到共享内存( sData )内。
 2. 进行同步( barrier )，确保对于线程组内的所有线程，共享内存数据都是最新的。
@@ -41,10 +50,10 @@ import { workGroupSize, workGroupID, localInvocationID } from 'g-webgpu';
 @numthreads(1024, 1, 1)
 class Reduce {
   @in
-  gData: float[];
+  gData: float[]; // 输入
 
   @out(10240)
-  oData: float[];
+  oData: float[]; // 输出
 
   @shared(1024)
   sData: float[];
@@ -54,31 +63,25 @@ class Reduce {
     const tid = localInvocationID.x;
     const i = workGroupID.x * workGroupSize.x + localInvocationID.x;
 
-    this.sData[tid] = this.gData[i];
-    barrier();
+    this.sData[tid] = this.gData[i]; // 1
+    barrier(); // 2
 
     for (let s = 1; s < workGroupSize.x; s*=2) {
       if (tid % (s * 2) == 0) {
-        this.sData[tid] += this.sData[tid + s];
+        this.sData[tid] += this.sData[tid + s]; // 3
       }
       barrier();
     }
     if (tid == 0) {
-      this.oData[workGroupID.x] = this.sData[0];
+      this.oData[workGroupID.x] = this.sData[0]; // 4
     }
   }
 }
 ```
 
-这里 `@shared` 即装饰器的用法，将被编译成：
-```
-@shared
-const sData: float[THREAD_NUM];
-// -> WebGPU GLSL 4.5
-shared float[THREAD_NUM] sData;
-```
+耗时 1888.53 ms
 
-## [WIP]改进 2.0
+## 改进 2.0
 
 以上的实现存在两个明显的问题：
 1. 取模运算很慢
@@ -114,6 +117,142 @@ class Reduce {
         this.sData[index] += this.sData[index + s];
       }
       barrier();
+    }
+    if (tid == 0) {
+      this.oData[workGroupID.x] = this.sData[0];
+    }
+  }
+}
+```
+
+耗时 1710.31 ms。
+
+## 改进 3.0
+
+线程组中的共享内存由很多定长的 bank 组成，每个 bank 中又分成了多个 word。如果一个线程组内的不同线程访问了同一个 bank 中的不同 word，就会造成 bank conflict 现象。
+![](https://user-images.githubusercontent.com/3608471/82880024-66ea3500-9f70-11ea-9013-a9d477980152.png)
+
+我们可以在每个迭代里增加步长而非减小步长，这样在多个线程里就不会同时访问了同一个 bank 里的不同 word。在我们的例子中，size 为 1024 的线程组中第一次迭代中第一个线程负责累加 0 和 512 号元素，第二次迭代负责累加 0 和 256 号元素。
+
+![image](https://user-images.githubusercontent.com/3608471/82879753-fd6a2680-9f6f-11ea-8721-9ce44bc71268.png)
+
+```typescript
+import { workGroupSize, workGroupID, localInvocationID } from 'g-webgpu';
+
+@numthreads(1024, 1, 1)
+class Reduce {
+  @in
+  gData: float[];
+
+  @out(10240)
+  oData: float[];
+
+  @shared(1024)
+  sData: float[];
+
+  @main
+  compute() {
+    const tid = localInvocationID.x;
+    const i = workGroupID.x * workGroupSize.x + localInvocationID.x;
+
+    this.sData[tid] = this.gData[i];
+    barrier();
+
+    for (let s = workGroupSize.x / 2; s > 0; s >>= 1) {
+      if (tid < s) {
+        this.sData[tid] += this.sData[tid + s];
+      }
+      barrier();
+    }
+    if (tid == 0) {
+      this.oData[workGroupID.x] = this.sData[0];
+    }
+  }
+}
+```
+
+耗时 1640.08 ms。
+
+## 改进 4.0
+
+以上 for 循环中 s 初始值就是 `workGroupSize.x` 的一半，这意味着一半的线程处于闲置状态。
+我们可以缩减一半的线程组（10240 -> 5120），然后在循环开始前就完成一次累加：
+```typescript
+import { workGroupSize, workGroupID, localInvocationID } from 'g-webgpu';
+
+@numthreads(1024, 1, 1)
+class Reduce {
+  @in
+  gData: float[];
+
+  @out(5120)
+  oData: float[];
+
+  @shared(1024)
+  sData: float[];
+
+  @main
+  compute() {
+    const tid = localInvocationID.x;
+    const i = workGroupID.x * workGroupSize.x * 2 + localInvocationID.x;
+
+    this.sData[tid] = this.gData[i] + this.gData[i + workGroupSize.x];
+    barrier();
+
+    for (let s = workGroupSize.x / 2; s > 0; s >>= 1) {
+      if (tid < s) {
+        this.sData[tid] += this.sData[tid + s];
+      }
+      barrier();
+    }
+    if (tid == 0) {
+      this.oData[workGroupID.x] = this.sData[0];
+    }
+  }
+}
+```
+
+耗时 1657.80 ms。
+
+## [WIP]改进 5.0
+
+unroll 计算结果有误。
+
+```typescript
+import { workGroupSize, workGroupID, localInvocationID } from 'g-webgpu';
+
+@numthreads(1024, 1, 1)
+class Reduce {
+  @in
+  gData: float[];
+
+  @out(5120)
+  oData: float[];
+
+  @shared(1024)
+  sData: float[];
+
+  @main
+  compute() {
+    const tid = localInvocationID.x;
+    const i = workGroupID.x * workGroupSize.x * 2 + localInvocationID.x;
+
+    this.sData[tid] = this.gData[i] + this.gData[i + workGroupSize.x];
+    barrier();
+
+    for (let s = workGroupSize.x / 2; s > 32; s >>= 1) {
+      if (tid < s) {
+        this.sData[tid] += this.sData[tid + s];
+      }
+      barrier();
+    }
+    if (tid < 32) {
+      this.sData[tid] += this.sData[tid + 32];
+      this.sData[tid] += this.sData[tid + 16];
+      this.sData[tid] += this.sData[tid + 8];
+      this.sData[tid] += this.sData[tid + 4];
+      this.sData[tid] += this.sData[tid + 2];
+      this.sData[tid] += this.sData[tid + 1];
     }
     if (tid == 0) {
       this.oData[workGroupID.x] = this.sData[0];

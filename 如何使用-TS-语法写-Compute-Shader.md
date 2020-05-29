@@ -101,12 +101,17 @@ max(vec2(1.0, 2.0), vec2(2.0, 1.0)) // 返回 vec2(2.0, 2.0)
 
 uniform 也是 Shader 中的一种变量类型，和常量不同，通常通过在 CPU 侧计算完成后传值，例如相机矩阵。
 当然我们在 Shader 中也不需要修改这些变量值。在声明时有以下注意点：
-* 在全局作用域声明，非全大写即可
-* 需要声明类型，不声明默认为 `float`
+* 作为类属性声明
+* 需要声明类型
 * 不可以在此直接定义值，运行时从 CPU 侧传入，如何传值详见 ComputePipeline API
 ```typescript
-const param1;
-const param2: vec3;
+class MyProgram {
+  @in
+  param1: float;
+
+  @in
+  param2: vec3;
+}
 
 // -> WebGL 1 GLSL 1.0
 // uniform float param1;
@@ -149,11 +154,13 @@ for (let i = 0; i < LOOP_LENGTH; i++)
 #### 声明函数
 
 需要注意两点：
-* 只能在全局作用域声明函数，尤其需要避免在 `main` 函数内声明函数
+* 只能通过类方法定义，不可以在一个方法内声明另一个函数
 * 一定要声明返回值和参数类型
 ```typescript
-export function myFunc(p1: float, p2: float): float {
- //...
+class MyProgram {
+  myFunc(p1: float, p2: float): float {
+    //...
+  }
 }
 // ->
 // float myFunc(float p1, float p2) {...}
@@ -161,10 +168,13 @@ export function myFunc(p1: float, p2: float): float {
 
 #### 主函数
 
-在 GLSL 中只能有一个 `main` 函数作为程序入口，为了和其他自定义函数区分开，我们使用 `export` 语法声明：
+在 GLSL 中只能有一个 `main` 函数作为程序入口，为了和其他自定义函数区分开，我们使用 `main` 类方法装饰器描述：
 ```typescript
-export function compute() {
- //...
+class MyProgram {
+  @main
+  compute() {
+   //...
+  }
 }
 // -> void main() {...}
 ```
@@ -175,9 +185,11 @@ export function compute() {
 ```typescript
 import { noise } from 'g-webgpu';
 
-export function compute() {
-  const i = noise([1, 2]);
-  //...
+class MyProgram {
+  @main
+  compute() {
+    noise();
+  }
 }
 ```
 
